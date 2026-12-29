@@ -31,6 +31,26 @@ connectivity on the actual Linux host.
 Check `storage_quota_bytes` and actual measured file usage. Folder copy and
 upload operations enforce quota before metadata commit.
 
+## Storage file content is unavailable
+
+The storage listing marks a file whose database metadata exists but whose
+object bytes are missing as unavailable. The API returns HTTP 410 and writes a
+`storage_object_missing` log entry without logging the filename or contents.
+Check that `STORAGE_DIR` is the same durable directory used with `DB_PATH`,
+then restore the exact object from backup. Do not delete metadata or the
+database to suppress the error; the application cannot reconstruct missing
+file bytes.
+
+## Registration email takes too long or fails
+
+Account, profile, and session creation is committed transactionally before
+email delivery is attempted. Provider requests are aborted after at most five
+seconds (`EMAIL_DELIVERY_TIMEOUT_MS` can lower, but not raise, this limit). The
+registration response reports email as `failed` or `not_configured`; it never
+claims delivery succeeded. If the browser reports a registration timeout, try
+signing in before submitting registration again. Unique email/username
+constraints prevent duplicate accounts.
+
 ## Database migration error
 
 Do not delete `data/luz.db`. Restore a backup and inspect migration versions.

@@ -50,3 +50,11 @@ or Cloudflare R2 storage are not implemented.
 The local backend is a single-server development/deployment option, not a
 replicated object store. Back up the storage directory together with the
 SQLite database.
+
+Storage listings report `contentAvailable` for each file using its
+server-generated object reference and the configured storage directory. When
+the database row exists but its object file does not, download, preview, and
+copy return HTTP 410 and log a `storage_object_missing` event containing only
+internal user/item IDs. Metadata is preserved; restore the object from backup
+and confirm `STORAGE_DIR` points to the directory used with this database. The
+backend cannot reconstruct missing file bytes.

@@ -65,6 +65,18 @@ function objectPath(userId, objectKey) {
   return result;
 }
 
+function missingObject(userId, itemId) {
+  console.error(JSON.stringify({
+    event: "storage_object_missing",
+    userId,
+    itemId
+  }));
+  return storageError(
+    "OBJECT_MISSING",
+    "Nội dung tệp không có trong thư mục lưu trữ hiện tại. Metadata được giữ nguyên; kiểm tra STORAGE_DIR hoặc khôi phục tệp từ bản sao lưu."
+  );
+}
+
 function itemById(userId, itemId) {
   const item = db.prepare(`
     SELECT id, parent_id AS parentId, name, kind, mime_type AS mimeType,
@@ -112,12 +124,24 @@ function list(userId, { parentId, search, limit = 100, offset = 0 }) {
   const items = db.prepare(`
     SELECT id, parent_id AS parentId, name, kind,
       mime_type AS mimeType, size_bytes AS sizeBytes,
-      created_at AS createdAt, updated_at AS updatedAt
+      created_at AS createdAt, updated_at AS updatedAt,
+      object_key AS objectKey
     FROM storage_items
     WHERE ${whereClause}
     ORDER BY kind, name COLLATE NOCASE, id
     LIMIT ? OFFSET ?
-  `).all(userId, filter, limit, offset);
+  `).all(userId, filter, limit, offset).map(item => {
+    const { objectKey, ...safeItem } = item;
+    return {
+      ...safeItem,
+      ...(item.kind === "FILE"
+        ? { contentAvailable: Boolean(
+          objectKey && /^[0-9a-f-]{36}$/i.test(objectKey) &&
+          fs.existsSync(objectPath(userId, objectKey))
+        ) }
+        : {})
+    };
+  });
   const usage = db.prepare(`
     SELECT COALESCE(SUM(size_bytes), 0) AS usedBytes
     FROM storage_items WHERE user_id = ? AND kind = 'FILE'
@@ -209,7 +233,7 @@ function download(userId, itemId) {
   if (item.kind !== "FILE") throw storageError("NOT_FOUND", "File not found.");
   const filePath = objectPath(userId, item.objectKey);
   if (!fs.existsSync(filePath)) {
-    throw storageError("OBJECT_MISSING", "Stored file content is unavailable.");
+    throw missingObject(userId, item.id);
   }
   return { item: publicItem(item), filePath };
 }
@@ -280,7 +304,7 @@ function copyFile(userId, itemId, { name, parentId, quotaBytes }) {
     : parentId;
   const sourcePath = objectPath(userId, source.objectKey);
   if (!fs.existsSync(sourcePath)) {
-    throw storageError("OBJECT_MISSING", "Stored file content is unavailable.");
+    throw missingObject(userId, source.id);
   }
   const id = crypto.randomUUID();
   const objectKey = crypto.randomUUID();
@@ -387,7 +411,7 @@ function copyFolder(userId, source, { name, parentId, quotaBytes }) {
     if (copy.source.kind !== "FILE") continue;
     const sourcePath = objectPath(userId, copy.source.objectKey);
     if (!fs.existsSync(sourcePath)) {
-      throw storageError("OBJECT_MISSING", "Stored file content is unavailable.");
+      throw missingObject(userId, copy.source.id);
     }
   }
 

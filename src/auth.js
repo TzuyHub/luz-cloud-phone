@@ -104,7 +104,18 @@ function requireAuth(req, res, next) {
   next();
 }
 
-router.post("/register", async (req, res, next) => {
+router.post("/register", asyncRoute(async (req, res) => {
+  const requestId = crypto.randomUUID();
+  const startedAt = Date.now();
+  const logStage = (stage, outcome) => {
+    console.info(JSON.stringify({
+      event: "registration_stage",
+      requestId,
+      stage,
+      outcome,
+      durationMs: Date.now() - startedAt
+    }));
+  };
   const email = String((req.body && req.body.email) || "")
     .trim().toLowerCase();
   const username = String((req.body && req.body.username) || "")
@@ -135,8 +146,17 @@ router.post("/register", async (req, res, next) => {
     return res.status(400).json({ error: "Bạn cần đồng ý với điều khoản." });
   }
 
+  let account;
   try {
+    const hashingStartedAt = Date.now();
     const passwordHash = bcrypt.hashSync(password, 12);
+    console.info(JSON.stringify({
+      event: "registration_stage",
+      requestId,
+      stage: "password_hash",
+      outcome: "complete",
+      durationMs: Date.now() - hashingStartedAt
+    }));
     const createAccount = db.transaction(() => {
       const result = db.prepare(`
         INSERT INTO users (
@@ -162,44 +182,60 @@ router.post("/register", async (req, res, next) => {
       const token = createSession(id);
       return { id, publicId, token };
     });
-    const { id, publicId, token: sessionToken } = createAccount();
-    setSessionCookie(sessionToken, res);
-    let emailVerification = "not_configured";
-    if (emailService.isEmailConfigured()) {
-      const token = createEmailActionToken(id, "VERIFY_EMAIL", VERIFY_TOKEN_MS);
-      try {
-        await emailService.sendEmail({
-          to: email,
-          subject: "Verify your LUZ CLOUD PHONE account",
-          text: `Verify your email: ${emailService.accountLink(
-            `verify-email=${token}`
-          )}`
-        });
-        emailVerification = "sent";
-      } catch (deliveryError) {
-        console.error(
-          "Verification email delivery failed:",
-          deliveryError.message
-        );
-        return res.status(503).json({
-          error: "Account created, but verification email delivery failed."
-        });
-      }
-    }
-    return res.status(201).json({
-      ok: true,
-      emailVerification,
-      user: { id: publicId, username, email, emailVerified: false }
-    });
+    account = createAccount();
+    logStage("sqlite_account_and_session", "committed");
   } catch (error) {
+    logStage(
+      "sqlite_account_and_session",
+      String(error.code || "").startsWith("SQLITE_CONSTRAINT")
+        ? "duplicate"
+        : "failed"
+    );
     if (String(error.code || "").startsWith("SQLITE_CONSTRAINT")) {
       return res.status(409).json({
-        error: "Email hoặc tên người dùng này đã được đăng ký."
+        error: "Email hoặc tên người dùng này đã được đăng ký. Hãy đăng nhập nếu đây là tài khoản của bạn."
       });
     }
-    return next(error);
+    throw error;
   }
-});
+
+  const { id, publicId, token: sessionToken } = account;
+  setSessionCookie(sessionToken, res);
+  let emailVerification = "not_configured";
+  if (emailService.isEmailConfigured()) {
+    logStage("email_delivery", "started");
+    try {
+      const token = createEmailActionToken(id, "VERIFY_EMAIL", VERIFY_TOKEN_MS);
+      await emailService.sendEmail({
+        to: email,
+        subject: "Verify your LUZ CLOUD PHONE account",
+        text: `Verify your email: ${emailService.accountLink(
+          `verify-email=${token}`
+        )}`
+      });
+      emailVerification = "sent";
+      logStage("email_delivery", "sent");
+    } catch (deliveryError) {
+      logStage(
+        "email_delivery",
+        deliveryError.name === "TimeoutError" ? "timed_out" : "failed"
+      );
+      emailVerification = "failed";
+    }
+  } else {
+    logStage("email_delivery", "not_configured");
+  }
+  return res.status(201).json({
+    ok: true,
+    emailVerification,
+    emailVerificationMessage: emailVerification === "failed"
+      ? "Tài khoản đã được tạo nhưng chưa gửi được email xác minh. Hãy thử gửi lại email từ tài khoản."
+      : emailVerification === "not_configured"
+        ? "Tài khoản đã được tạo. Email provider chưa được cấu hình nên chưa thể gửi email xác minh."
+        : undefined,
+    user: { id: publicId, username, email, emailVerified: false }
+  });
+}));
 
 router.post("/login", (req, res) => {
   const email = String((req.body && req.body.email) || "")

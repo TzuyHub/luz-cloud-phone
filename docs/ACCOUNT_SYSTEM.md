@@ -18,6 +18,17 @@
 - Verification and reset delivery use a configurable bearer-authenticated HTTP
   email gateway. A real provider is not configured by default; the public
   account URL is required to use HTTPS in production.
+- Registration stores the account, profile, and initial session in one SQLite
+  transaction before attempting email delivery. Provider requests have a
+  five-second maximum timeout. A delivery failure does not undo the account or
+  return an error implying account creation failed: the API returns `201` with
+  `emailVerification: "failed"` and an explicit message. Without provider
+  settings it returns `emailVerification: "not_configured"` and creates no
+  verification token. Structured stage logs include a random request ID and
+  elapsed times, never passwords, tokens, or email addresses.
+- Unique email and username constraints prevent duplicate accounts. If a
+  client loses the response after the transaction commits, the UI advises
+  attempting login before resubmitting registration.
 - Users can update display name, language, theme, and notification preferences;
   change their password (revoking other sessions); and delete their account
   after password and exact public-ID confirmation.

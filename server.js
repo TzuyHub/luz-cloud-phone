@@ -122,7 +122,7 @@ function handleStorageError(error, res, next) {
     PREVIEW_UNAVAILABLE: 415,
     FOLDER_NOT_EMPTY: 409,
     NOT_FOUND: 404,
-    OBJECT_MISSING: 500,
+    OBJECT_MISSING: 410,
     INVALID_OBJECT_KEY: 500
   };
   const status = statuses[error.code];

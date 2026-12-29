@@ -1,5 +1,12 @@
 "use strict";
 
+const MAX_EMAIL_TIMEOUT_MS = 5_000;
+const configuredEmailTimeout = Number(process.env.EMAIL_DELIVERY_TIMEOUT_MS);
+const emailTimeoutMs = Number.isInteger(configuredEmailTimeout) &&
+  configuredEmailTimeout > 0
+  ? Math.min(configuredEmailTimeout, MAX_EMAIL_TIMEOUT_MS)
+  : MAX_EMAIL_TIMEOUT_MS;
+
 function isEmailConfigured() {
   return Boolean(
     process.env.EMAIL_PROVIDER_URL &&
@@ -33,7 +40,7 @@ async function sendEmail({ to, subject, text }) {
       subject,
       text
     }),
-    signal: AbortSignal.timeout(10_000)
+    signal: AbortSignal.timeout(emailTimeoutMs)
   });
   if (!response.ok) {
     throw new Error(`Email provider rejected delivery (${response.status}).`);

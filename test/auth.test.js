@@ -96,7 +96,15 @@ before(async () => {
     req.setEncoding("utf8");
     req.on("data", chunk => { body += chunk; });
     req.on("end", () => {
-      deliveredEmails.push(JSON.parse(body));
+      const message = JSON.parse(body);
+      if (message.to === "slow-provider@example.com") {
+        const timer = setTimeout(() => {
+          if (!res.destroyed) res.writeHead(202).end();
+        }, 1_500);
+        res.on("close", () => clearTimeout(timer));
+        return;
+      }
+      deliveredEmails.push(message);
       res.writeHead(202).end();
     });
   });
@@ -116,7 +124,8 @@ before(async () => {
       EMAIL_PROVIDER_URL: `http://127.0.0.1:${emailPort}/send`,
       EMAIL_PROVIDER_TOKEN: "test-email-token",
       EMAIL_FROM: "noreply@example.com",
-      PUBLIC_APP_URL: `http://127.0.0.1:${port}`
+      PUBLIC_APP_URL: `http://127.0.0.1:${port}`,
+      EMAIL_DELIVERY_TIMEOUT_MS: "300"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -175,12 +184,15 @@ test("static frontend has a restrictive content security policy", async () => {
   const html = await response.text();
   assert.match(html, /id="devices"/);
   assert.match(html, /id="remote-control"/);
-  assert.match(html, /href="public\/styles\.css"/);
-  assert.match(html, /src="public\/app\.js" defer/);
+  assert.match(html, /href="public\/styles\.css(?:\?[^"]*)?"/);
+  assert.match(html, /src="public\/app\.js(?:\?[^"]*)?" defer/);
   assert.match(html, /No simulated\s+device screen is shown/);
   const appAsset = await fetch(`${baseUrl}/public/app.js`);
   assert.equal(appAsset.status, 200);
-  assert.match(await appAsset.text(), /Backend not configured/);
+  const appSource = await appAsset.text();
+  assert.match(appSource, /Backend not configured/);
+  assert.match(appSource, /Nội dung tệp không có trên ổ lưu trữ/);
+  assert.match(appSource, /hãy thử đăng nhập trước khi gửi đăng ký lại/);
   const configAsset = await fetch(`${baseUrl}/config.js`);
   assert.equal(configAsset.status, 200);
   assert.match(await configAsset.text(), /apiBaseUrl/);
@@ -438,6 +450,116 @@ test("registration, protected account access, and logout work", async () => {
   assert.equal(revokedAccount.status, 401);
 });
 
+test("registration returns a bounded provider timeout without duplicating its account", async () => {
+  const body = {
+    email: "slow-provider@example.com",
+    username: "slowprovider",
+    password: "a-long-valid-password",
+    passwordConfirmation: "a-long-valid-password",
+    termsAccepted: true
+  };
+  const startedAt = Date.now();
+  const response = await fetch(`${baseUrl}/api/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(3_000)
+  });
+  const elapsedMs = Date.now() - startedAt;
+  assert.equal(response.status, 201);
+  assert.ok(elapsedMs < 1_200, `registration took ${elapsedMs}ms`);
+  const result = await response.json();
+  assert.equal(result.emailVerification, "failed");
+  assert.match(result.emailVerificationMessage, /chưa gửi được email xác minh/);
+  const cookie = response.headers.get("set-cookie").split(";")[0];
+  const authenticated = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { cookie }
+  });
+  assert.equal(authenticated.status, 200);
+
+  const duplicate = await fetch(`${baseUrl}/api/auth/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  assert.equal(duplicate.status, 409);
+  const database = new Database(dbPath);
+  assert.equal(database.prepare(
+    "SELECT COUNT(*) AS count FROM users WHERE email = ?"
+  ).get(body.email).count, 1);
+  assert.equal(database.prepare(
+    "SELECT COUNT(*) AS count FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)"
+  ).get(body.email).count, 1);
+  database.close();
+});
+
+test("registration without an email provider is explicit and leaves one account", async () => {
+  const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "luz-no-email-test-"));
+  const isolatedDbPath = path.join(isolatedDir, "test.db");
+  const isolatedStorageDir = path.join(isolatedDir, "storage");
+  const isolatedPort = await reservePort();
+  const isolatedUrl = `http://127.0.0.1:${isolatedPort}`;
+  const env = {
+    ...process.env,
+    NODE_ENV: "test",
+    PORT: String(isolatedPort),
+    DB_PATH: isolatedDbPath,
+    STORAGE_DIR: isolatedStorageDir
+  };
+  delete env.EMAIL_PROVIDER_URL;
+  delete env.EMAIL_PROVIDER_TOKEN;
+  delete env.EMAIL_FROM;
+  const child = spawn(process.execPath, ["server.js"], {
+    cwd: root,
+    env,
+    stdio: "ignore"
+  });
+  try {
+    await waitForServer(child, isolatedUrl);
+    const body = {
+      email: "no-provider@example.com",
+      username: "noprovider",
+      password: "a-long-valid-password",
+      passwordConfirmation: "a-long-valid-password",
+      termsAccepted: true
+    };
+    const response = await fetch(`${isolatedUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5_000)
+    });
+    assert.equal(response.status, 201);
+    const result = await response.json();
+    assert.equal(result.emailVerification, "not_configured");
+    assert.match(result.emailVerificationMessage, /provider chưa được cấu hình/);
+
+    const duplicate = await fetch(`${isolatedUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    assert.equal(duplicate.status, 409);
+
+    const database = new Database(isolatedDbPath);
+    assert.equal(database.prepare(
+      "SELECT COUNT(*) AS count FROM users WHERE email = ?"
+    ).get(body.email).count, 1);
+    assert.equal(database.prepare(
+      "SELECT COUNT(*) AS count FROM email_action_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?)"
+    ).get(body.email).count, 0);
+    database.close();
+  } finally {
+    if (child.exitCode === null) {
+      await new Promise(resolve => {
+        child.once("exit", resolve);
+        child.kill("SIGTERM");
+      });
+    }
+    fs.rmSync(isolatedDir, { recursive: true, force: true });
+  }
+});
+
 test("legacy user and active session survive the additive identity migration", async () => {
   const response = await fetch(`${baseUrl}/api/account`, {
     headers: { cookie: `luz_session=${legacyToken}` }
@@ -642,6 +764,7 @@ test("local storage enforces ownership, safe names, quotas, and deletion", async
   assert.equal(listing.usedBytes, 5);
   assert.equal(listing.quotaBytes, 15);
   assert.equal(listing.items[0].id, file.id);
+  assert.equal(listing.items[0].contentAvailable, true);
 
   const identityDatabase = new Database(dbPath);
   const internalUserId = identityDatabase.prepare(
@@ -854,6 +977,46 @@ test("local storage enforces ownership, safe names, quotas, and deletion", async
   assert.equal(downloaded.status, 200);
   assert.equal(await downloaded.text(), "hello");
   assert.equal(downloaded.headers.get("x-content-type-options"), "nosniff");
+
+  const storageKeyDatabase = new Database(dbPath);
+  const storageKey = storageKeyDatabase.prepare(
+    "SELECT object_key FROM storage_items WHERE id = ?"
+  ).get(file.id).object_key;
+  storageKeyDatabase.close();
+  const missingFilePath = path.join(
+    storageDir,
+    String(internalUserId),
+    storageKey
+  );
+  const recoveryFilePath = `${missingFilePath}.test-backup`;
+  fs.renameSync(missingFilePath, recoveryFilePath);
+  try {
+    const missingListingResponse = await fetch(
+      `${baseUrl}/api/storage?search=renamed`,
+      { headers: { cookie: owner.cookie } }
+    );
+    const missingListing = await missingListingResponse.json();
+    assert.equal(missingListing.items[0].contentAvailable, false);
+
+    const missingPreview = await fetch(
+      `${baseUrl}/api/storage/items/${file.id}/preview`,
+      { headers: { cookie: owner.cookie } }
+    );
+    assert.equal(missingPreview.status, 410);
+    assert.match((await missingPreview.json()).error, /STORAGE_DIR/);
+
+    const missingCopy = await fetch(
+      `${baseUrl}/api/storage/items/${file.id}/copy`,
+      {
+        method: "POST",
+        headers: { cookie: owner.cookie, "content-type": "application/json" },
+        body: JSON.stringify({ name: "missing-copy.txt" })
+      }
+    );
+    assert.equal(missingCopy.status, 410);
+  } finally {
+    fs.renameSync(recoveryFilePath, missingFilePath);
+  }
 
   assert.equal((await fetch(`${baseUrl}/api/storage/items/${extraFileCopy.id}`, {
     method: "DELETE",

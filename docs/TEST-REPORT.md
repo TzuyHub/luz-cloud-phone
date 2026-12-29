@@ -8,13 +8,20 @@ Command:
 npx --yes node@20 --test
 ```
 
-Result: 16/16 PASS.
+Result: 18/18 PASS using Node.js 20.
 
 Coverage includes registration, duplicate identity rejection, login/logout,
 legacy migration preservation, session and password behavior, storage ownership,
 quotas, folder copy, previews, pagination, admin boundaries, audit events,
 plan catalog, runtime schema, unavailable device behavior, root Pages assets,
-and CORS preflight/origin rejection.
+and CORS preflight/origin rejection. Added coverage confirms registration is
+bounded when the email provider stalls, no-provider registration is explicit,
+duplicate retries do not create extra users/sessions, and missing storage
+objects are marked unavailable without deleting metadata.
+
+The system Node.js version is 26.13.1 while `better-sqlite3` is built for Node
+20 (ABI 115). Running plain `npm test` under Node 26 fails before tests load
+with `ERR_DLOPEN_FAILED`; use Node.js 20 as required by `package.json`.
 
 ## Static build
 

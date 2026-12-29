@@ -108,7 +108,7 @@ function setMode(value) {
   $("message").textContent = "";
 }
 
-async function api(url, body, method) {
+async function api(url, body, method, options = {}) {
   if (!backendReachable) {
     throw new Error("Backend is not connected. Account and storage actions are unavailable.");
   }
@@ -116,7 +116,8 @@ async function api(url, body, method) {
     method: method || (body ? "POST" : "GET"),
     headers: body ? { "Content-Type": "application/json" } : {},
     credentials: "include",
-    body: body ? JSON.stringify(body) : undefined
+    body: body ? JSON.stringify(body) : undefined,
+    signal: options.signal
   });
   if (response.status === 204) return {};
   const data = await response.json().catch(() => ({
@@ -342,11 +343,19 @@ async function loadStorage(search = currentStorageSearch, offset = currentStorag
         };
         row.append(open);
       } else {
-        const download = document.createElement("a");
-        download.href = apiUrl(`/api/storage/items/${encodeURIComponent(item.id)}/download`);
-        download.textContent = "Download";
-        row.append(download);
-        if (previewableTypes.has(item.mimeType)) {
+        const contentAvailable = item.contentAvailable !== false;
+        if (contentAvailable) {
+          const download = document.createElement("a");
+          download.href = apiUrl(`/api/storage/items/${encodeURIComponent(item.id)}/download`);
+          download.textContent = "Download";
+          row.append(download);
+        } else {
+          const unavailable = document.createElement("span");
+          unavailable.textContent = "Nội dung tệp không có trên ổ lưu trữ";
+          unavailable.setAttribute("role", "status");
+          row.append(unavailable);
+        }
+        if (contentAvailable && previewableTypes.has(item.mimeType)) {
           const preview = document.createElement("button");
           preview.type = "button";
           preview.textContent = "Preview";
@@ -357,6 +366,10 @@ async function loadStorage(search = currentStorageSearch, offset = currentStorag
       const copy = document.createElement("button");
       copy.type = "button";
       copy.textContent = "Copy";
+      copy.disabled = item.kind === "FILE" && item.contentAvailable === false;
+      if (copy.disabled) {
+        copy.title = "Không thể sao chép vì nội dung tệp không còn trong ổ lưu trữ.";
+      }
       copy.onclick = async () => {
         try {
           await api(`/api/storage/items/${encodeURIComponent(item.id)}/copy`, {});
@@ -806,25 +819,33 @@ $("markAllNotifications").onclick = async () => {
 };
 $("form").onsubmit = async event => {
   event.preventDefault();
+  const registering = mode === "register";
   $("submit").disabled = true;
   $("message").textContent = "Đang xử lý...";
   try {
     const data = await api(`/api/auth/${mode}`, {
       email: $("email").value,
       password: $("password").value,
-      ...(mode === "register" ? {
+      ...(registering ? {
         username: $("username").value,
         passwordConfirmation: $("passwordConfirmation").value,
         termsAccepted: $("termsAccepted").checked
       } : {})
-    });
+    }, undefined, registering
+      ? { signal: AbortSignal.timeout(15_000) }
+      : {});
     showUser(data.user);
-    if (data.emailVerification === "not_configured") {
+    if (data.emailVerificationMessage) {
+      $("userStatus").textContent = data.emailVerificationMessage;
+    } else if (data.emailVerification === "sent") {
       $("userStatus").textContent =
-        "Email chưa xác minh. Nhà cung cấp email chưa được cấu hình.";
+        "Email xác minh đã được gửi. Hãy kiểm tra hộp thư.";
     }
   } catch (error) {
-    $("message").textContent = error.message;
+    $("message").textContent = registering &&
+      ["TimeoutError", "AbortError"].includes(error.name)
+      ? "Không nhận được phản hồi đăng ký đúng hạn. Tài khoản có thể đã được tạo; hãy thử đăng nhập trước khi gửi đăng ký lại."
+      : error.message;
   } finally {
     $("submit").disabled = false;
   }

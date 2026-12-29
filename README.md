@@ -111,11 +111,12 @@ records are preserved.
 | Additive plan/runtime/device/application/activity/system schema | PASS |
 | Truthful unavailable device and 501 lifecycle APIs | PASS |
 | Root GitHub Pages entrypoint and unavailable backend status | PASS |
-| GitHub Pages branch source (`main`, root) | CONFIGURED; new commit deployment pending |
+| GitHub Pages branch source (`main`, root) | CONFIGURED; latest deployment verified built |
 | Owner-scoped local file manager, upload/download/delete, folders, search, safe previews, rename/copy, pagination, and quotas | PASS |
 | Admin account/plan/quota APIs, role controls, and audit log | PASS |
 | In-app login, account-update, and storage warning notifications | PASS |
-| Registration, login, logout, session revocation/expiry tests | PASS |
+| Registration, duplicate handling, email timeout/unconfigured provider tests | PASS |
+| Login, logout, session revocation/expiry tests | PASS |
 | Verification/reset flows and email gateway contract | PASS (tested against a local HTTP stub) |
 | Delivery through a real email provider | BLOCKED: provider credentials are not configured |
 | Codespaces Node.js 20 devcontainer and port forwarding | PASS (configuration validated) |
