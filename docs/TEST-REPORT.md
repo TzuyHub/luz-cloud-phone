@@ -41,7 +41,8 @@ and `dist/public/` assets.
 | Authentication/account/storage/admin | PASS |
 | Pages static build | PASS |
 | Pages/API cross-origin browser authentication | BLOCKED; architecture/provider not configured |
-| GitHub Pages deployment | BLOCKED pending commit/push and managed Pages build |
+| GitHub Pages deployment | PASS; managed deployment succeeded for `780986d6a96dda0fbd36757d1437dc9370c2e4de` |
+| Public website HTTP/browser verification | BLOCKED; this environment could not resolve `tzuyhub.github.io` |
 | Runtime Host registration/heartbeat | NOT IMPLEMENTED |
 | Android 13/14 provisioning | NOT TESTED; no real host |
 | ADB operations/APK management | BLOCKED |
@@ -49,3 +50,9 @@ and `dist/public/` assets.
 | Real terminal | BLOCKED |
 | Email delivery provider | BLOCKED; no credentials |
 | Production backup/restore | NOT TESTED |
+
+The successful Pages workflow is
+[run 52532357817](https://github.com/TzuyHub/luz-cloud-phone/actions/runs/52532357817).
+The Pages API reports the site as built at
+https://tzuyhub.github.io/luz-cloud-phone/, but direct browser and HTTP checks
+from this environment failed with DNS resolution errors.
