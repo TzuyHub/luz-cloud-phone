@@ -1,0 +1,23 @@
+{
+  "name": "luz-cloud-phone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LUZ CLOUD PHONE account and session authentication",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "build:pages": "node scripts/build-pages.js"
+  },
+  "engines": {"node": ">=20 <21"},
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0"
+  }
+}

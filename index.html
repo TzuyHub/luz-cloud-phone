@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>LUZ CLOUD PHONE - Your Android. Your Cloud. Your Control.</title>
+<link rel="stylesheet" href="public/styles.css">
+</head>
+<body>
+<main class="wrap">
+<div class="brand">LUZ CLOUD PHONE</div>
+<div class="muted tagline">Your Android. Your Cloud. Your Control.</div>
+<div class="backendBanner" id="backendStatus" role="status" aria-live="polite">
+Checking backend connection...
+</div>
+<section class="card" id="authCard">
+<h1 id="heading">Đăng nhập</h1>
+<p>Đăng nhập để truy cập tài khoản Cloud Phone.</p>
+<div class="tabs">
+<button id="loginTab" class="active" type="button">Đăng nhập</button>
+<button id="registerTab" type="button">Đăng ký</button>
+</div>
+<form id="form">
+<div id="usernameField" hidden>
+<label for="username">Tên người dùng</label>
+<input id="username" autocomplete="username" minlength="3" maxlength="30" pattern="[a-z0-9][a-z0-9_]{2,29}" placeholder="3-30 ký tự, chữ thường, số hoặc _">
+</div>
+<label for="email">Email</label>
+<input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com">
+<label for="password">Mật khẩu</label>
+<input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Tối thiểu 8 ký tự">
+<div id="confirmationField" hidden>
+<label for="passwordConfirmation">Xác nhận mật khẩu</label>
+<input id="passwordConfirmation" type="password" autocomplete="new-password" minlength="8">
+<label class="consent"><input id="termsAccepted" type="checkbox"> Tôi đồng ý với điều khoản và chính sách quyền riêng tư.</label>
+</div>
+<button class="submit" id="submit" type="submit">Đăng nhập</button>
+</form>
+<button class="link" id="forgotLink" type="button">Quên mật khẩu?</button>
+<div class="msg" id="message" role="status"></div>
+<div class="muted">Mật khẩu được băm trước khi lưu. Phiên đăng nhập dùng cookie HttpOnly.</div>
+</section>
+<section class="card user" id="userCard">
+<header class="accountHeader">
+<div><div class="eyebrow">LUZ CLOUD PHONE</div><h1>Overview</h1></div>
+<button class="link" id="logout" type="button">Đăng xuất</button>
+</header>
+<div class="dashboardLayout">
+<nav class="sidebar" aria-label="Main navigation">
+<a class="active" href="#overview">Overview</a>
+<a href="#devices">My Cloud Phones</a>
+<a href="#cloud-storage">Cloud Storage</a>
+<a href="#notifications">Notifications <span id="notificationBadge" hidden></span></a>
+<a href="#applications">Applications</a>
+<a href="#remote-control">Remote control</a>
+<a href="#device-configuration">Device configuration</a>
+<a href="#account-center">Account Center</a>
+<a id="adminNav" href="#admin-center" hidden>Admin Center</a>
+</nav>
+<div class="dashboardContent">
+<section id="overview" class="dashboardSection">
+<p id="account"></p>
+<p id="userStatus" role="status"></p>
+<button class="link" id="resendVerification" type="button" hidden>Gửi lại email xác minh</button>
+<div class="overviewGrid">
+<article class="overviewCard"><span>Plan</span><strong id="planValue">FREE</strong></article>
+<article class="overviewCard"><span>Cloud Phones</span><strong id="phoneState">Loading...</strong><small id="phoneDetail">Checking device service status</small></article>
+<article class="overviewCard"><span>Runtime Host</span><strong id="runtimeState">Loading...</strong><small id="runtimeDetail">Checking host status</small></article>
+<article class="overviewCard"><span>Cloud Storage</span><strong id="storageState">Loading...</strong><small id="storageDetail">Checking storage status</small></article>
+</div>
+<section class="accountSection">
+<h2>Recent activity</h2>
+<ul class="itemList" id="recentActivity"></ul>
+</section>
+</section>
+<section class="dashboardSection" id="devices">
+<h2 class="sectionTitle">My Cloud Phones</h2>
+<p id="deviceStatus" role="status">Device service status unavailable.</p>
+<ul class="itemList" id="deviceList"></ul>
+</section>
+<section class="dashboardSection" id="remote-control">
+<h2 class="sectionTitle">Remote control</h2>
+<div class="unavailablePanel" id="remoteViewer">
+<strong>Remote display unavailable</strong>
+<p>No verified Android runtime or screen stream is connected. No simulated
+device screen is shown.</p>
+</div>
+</section>
+<section class="dashboardSection" id="applications">
+<h2 class="sectionTitle">Applications</h2>
+<p id="applicationStatus" role="status">APK installation and application
+management require an authenticated ADB service on a verified Runtime Host.</p>
+</section>
+<section class="dashboardSection" id="device-configuration">
+<h2 class="sectionTitle">Device configuration</h2>
+<p>Android 13 (API 33) is the target only. Provisioning and CPU/RAM/storage
+allocation are unavailable until a compatible Runtime Host has been tested.</p>
+</section>
+<section class="dashboardSection" id="cloud-storage">
+<h2 class="sectionTitle">Cloud Storage</h2>
+<p id="storageSummary" role="status">Loading storage...</p>
+<div class="storageActions">
+<form id="createFolderForm">
+<label for="folderName">New folder</label>
+<input id="folderName" maxlength="255" required>
+<button class="submit" id="folderSubmit" type="submit">Create folder</button>
+</form>
+<form id="uploadForm">
+<label for="storageFile">Upload file</label>
+<input id="storageFile" type="file" required>
+<button class="submit" id="uploadSubmit" type="submit">Upload</button>
+<progress id="storageProgress" max="100" value="0" hidden></progress>
+<div class="msg" id="storageMessage" role="status"></div>
+</form>
+</div>
+<form id="storageSearchForm" class="storageSearch">
+<label for="storageSearch">Search files and folders</label>
+<input id="storageSearch" maxlength="100">
+<button class="submit" type="submit">Search</button>
+</form>
+<div class="storageBreadcrumb" id="storageBreadcrumb"></div>
+<ul class="itemList" id="storageItems"></ul>
+<div class="storagePagination" id="storagePagination" role="status" hidden></div>
+<dialog id="previewDialog" aria-labelledby="previewTitle">
+<div class="accountHeader">
+<h2 id="previewTitle"></h2>
+<button id="previewClose" type="button">Close preview</button>
+</div>
+<img id="previewImage" alt="" hidden>
+<pre id="previewText" hidden></pre>
+</dialog>
+</section>
+<section class="dashboardSection" id="notifications">
+<div class="accountHeader">
+<h2 class="sectionTitle">Notifications</h2>
+<button class="link" id="markAllNotifications" type="button">Mark all read</button>
+</div>
+<ul class="itemList" id="notificationsList"></ul>
+</section>
+<section class="dashboardSection" id="admin-center" hidden>
+<h2 class="sectionTitle">Admin Center</h2>
+<form id="adminSearchForm" class="storageSearch">
+<label for="adminSearch">Find an account</label>
+<input id="adminSearch" maxlength="100">
+<button class="submit" type="submit">Search</button>
+</form>
+<div class="msg" id="adminMessage" role="status"></div>
+<ul class="itemList" id="adminUsers"></ul>
+<section class="accountSection">
+<h2>Audit log</h2>
+<ul class="itemList" id="adminAudit"></ul>
+</section>
+</section>
+<section class="dashboardSection" id="account-center">
+<h2 class="sectionTitle">Account Center</h2>
+<section class="accountSection">
+<h2>Profile & preferences</h2>
+<form id="profileForm">
+<label for="displayName">Display name</label>
+<input id="displayName" maxlength="80" required>
+<div class="preferenceGrid">
+<div><label for="language">Language</label><select id="language"><option value="en">English</option><option value="vi">Tiếng Việt</option></select></div>
+<div><label for="theme">Theme</label><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div>
+</div>
+<label class="consent"><input id="notificationsEnabled" type="checkbox"> Enable notifications</label>
+<button class="submit" id="profileSubmit" type="submit">Save preferences</button>
+<div class="msg" id="profileMessage" role="status"></div>
+</form>
+</section>
+<section class="accountSection">
+<h2>Active sessions</h2>
+<ul class="itemList" id="sessionsList"></ul>
+<div class="msg" id="sessionsMessage" role="status"></div>
+</section>
+<section class="accountSection">
+<h2>Login history</h2>
+<ul class="itemList" id="historyList"></ul>
+</section>
+<section class="accountSection">
+<h2>Change password</h2>
+<form id="passwordForm">
+<label for="currentPassword">Current password</label>
+<input id="currentPassword" type="password" autocomplete="current-password" required>
+<label for="newPassword">New password</label>
+<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+<label for="newPasswordConfirmation">Confirm new password</label>
+<input id="newPasswordConfirmation" type="password" autocomplete="new-password" minlength="8" required>
+<button class="submit" id="passwordSubmit" type="submit">Update password</button>
+<div class="msg" id="passwordMessage" role="status"></div>
+</form>
+</section>
+<section class="accountSection dangerZone">
+<h2>Delete account</h2>
+<p>This permanently deletes your account data. Enter your password and public account ID to confirm.</p>
+<form id="deleteForm">
+<label for="deletePassword">Current password</label>
+<input id="deletePassword" type="password" autocomplete="current-password" required>
+<label for="deleteConfirmation">Public account ID</label>
+<input id="deleteConfirmation" required>
+<button class="submit dangerButton" id="deleteSubmit" type="submit">Delete account permanently</button>
+<div class="msg" id="deleteMessage" role="status"></div>
+</form>
+</section>
+</section>
+</div>
+</section>
+<section class="card panel" id="forgotCard" hidden>
+<h1>Khôi phục mật khẩu</h1>
+<p>Nhập email của tài khoản để nhận liên kết đặt lại mật khẩu.</p>
+<form id="forgotForm">
+<label for="forgotEmail">Email</label>
+<input id="forgotEmail" type="email" autocomplete="email" required maxlength="254">
+<button class="submit" id="forgotSubmit" type="submit">Gửi liên kết</button>
+</form>
+<button class="link" id="backToLogin" type="button">Quay lại đăng nhập</button>
+<div class="msg" id="forgotMessage" role="status"></div>
+</section>
+<section class="card panel" id="resetCard" hidden>
+<h1>Đặt mật khẩu mới</h1>
+<form id="resetForm">
+<label for="resetPassword">Mật khẩu mới</label>
+<input id="resetPassword" type="password" autocomplete="new-password" required minlength="8">
+<label for="resetConfirmation">Xác nhận mật khẩu</label>
+<input id="resetConfirmation" type="password" autocomplete="new-password" required minlength="8">
+<button class="submit" id="resetSubmit" type="submit">Lưu mật khẩu</button>
+</form>
+<div class="msg" id="resetMessage" role="status"></div>
+</section>
+</main>
+<script src="config.js"></script>
+<script src="public/app.js" defer></script>
+</body>
+</html>

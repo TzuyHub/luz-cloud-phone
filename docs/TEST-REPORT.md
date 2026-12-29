@@ -1,0 +1,51 @@
+# LUZ CLOUD PHONE Test Report
+
+## Executed automated tests
+
+Command:
+
+```bash
+npx --yes node@20 --test
+```
+
+Result: 16/16 PASS.
+
+Coverage includes registration, duplicate identity rejection, login/logout,
+legacy migration preservation, session and password behavior, storage ownership,
+quotas, folder copy, previews, pagination, admin boundaries, audit events,
+plan catalog, runtime schema, unavailable device behavior, root Pages assets,
+and CORS preflight/origin rejection.
+
+## Static build
+
+Command:
+
+```bash
+npm run build:pages
+```
+
+Result: PASS; generated `dist/.nojekyll`, `dist/index.html`, `dist/config.js`,
+and `dist/public/` assets.
+
+## Browser smoke tests
+
+- PASS: folder copy UI
+- PASS: pagination next-page UI
+- PASS: text preview rendered as text, not HTML
+- PASS: authenticated registration/dashboard/storage UI
+
+## Remaining classifications
+
+| Area | Classification |
+| --- | --- |
+| Authentication/account/storage/admin | PASS |
+| Pages static build | PASS |
+| Pages/API cross-origin browser authentication | BLOCKED; architecture/provider not configured |
+| GitHub Pages deployment | BLOCKED pending commit/push and managed Pages build |
+| Runtime Host registration/heartbeat | NOT IMPLEMENTED |
+| Android 13/14 provisioning | NOT TESTED; no real host |
+| ADB operations/APK management | BLOCKED |
+| WebRTC streaming/input | BLOCKED |
+| Real terminal | BLOCKED |
+| Email delivery provider | BLOCKED; no credentials |
+| Production backup/restore | NOT TESTED |
